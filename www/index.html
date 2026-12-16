@@ -1,11 +1,135 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MySmartfren - Simulasi Data</title>
+    <style>
+        body { background: #f4f4f4; color: #333; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; }
+        .app-bar { width: 100%; background: #e11937; color: white; padding: 15px; text-align: center; font-weight: bold; font-size: 1.2rem; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        .card-info { width: 90%; background: white; border-radius: 15px; margin-top: 20px; padding: 20px; box-sizing: border-box; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border-left: 8px solid #e11937; }
+        .number { font-size: 0.9rem; color: #777; }
+        .quota-val { font-size: 2rem; font-weight: bold; color: #e11937; margin: 10px 0; }
+        
+        .package-container { width: 90%; margin-top: 20px; }
+        .package-item { background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .pkg-name { font-weight: bold; font-size: 1rem; }
+        .pkg-price { color: #27ae60; font-size: 0.9rem; }
+        
+        .btn-buy { background: #e11937; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-buy:active { transform: scale(0.95); }
+        
+        .warning { color: #c0392b; font-size: 0.8rem; margin-top: 5px; font-style: italic; }
+    </style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
+<body>
+
+    <div class="app-bar">Smartfren</div>
+
+    <div class="card-info">
+        <div class="number">0882-xxxx-xxxx</div>
+        <div style="font-size: 0.9rem;">Sisa Kuota Utama:</div>
+        <div class="quota-val"><span id="dataStorage">0</span> GB</div>
+        <div id="statusMsg" class="warning"></div>
+    </div>
+
+    <div class="package-container">
+        <h3>Beli Paket Data</h3>
+        
+        <div class="package-item">
+            <div>
+                <div class="pkg-name">Unlimited Harian</div>
+                <div class="pkg-price">Rp 5.000 (1 GB)</div>
+            </div>
+            <button class="btn-buy" onclick="processPayment(1, 5000)">BELI</button>
+        </div>
+
+        <div class="package-item">
+            <div>
+                <div class="pkg-name">Hemat Mingguan</div>
+                <div class="pkg-price">Rp 20.000 (5 GB)</div>
+            </div>
+            <button class="btn-buy" onclick="processPayment(5, 2000)">BELI</button>
+        </div>
+
+        <div class="package-item">
+            <div>
+                <div class="pkg-name">Nonstop Bulanan</div>
+                <div class="pkg-price">Rp 50.000 (15 GB)</div>
+            </div>
+            <button class="btn-buy" onclick="processPayment(15, 50000)">BELI</button>
+        </div>
+    </div>
+
+    <script>
+        // Mengambil data sesi login dari DANA
+        const sesiUser = localStorage.getItem('sesi_login');
+        let userAccount = JSON.parse(localStorage.getItem(sesiUser));
+
+        // Inisialisasi Kuota di LocalStorage jika belum ada
+        if (!localStorage.getItem('sf_kuota')) {
+            localStorage.setItem('sf_kuota', '0.5'); // Kuota awal 0.5 GB
+        }
+
+        let currentQuota = parseFloat(localStorage.getItem('sf_kuota'));
+
+        function updateDisplay() {
+            // Tampilkan kuota dengan 2 angka di belakang koma
+            document.getElementById('dataStorage').innerText = currentQuota.toFixed(2);
+            
+            if (currentQuota <= 0) {
+                document.getElementById('statusMsg').innerText = "Pulsa data habis! Koneksi terputus.";
+                currentQuota = 0;
+            } else {
+                document.getElementById('statusMsg').innerText = "";
+            }
+        }
+
+        // FUNGSI PENGURANGAN DATA SETIAP BUKA WEB (REFRESH)
+        function consumeData() {
+            if (currentQuota > 0) {
+                // Berkurang 0.05 GB (sekitar 10MB) setiap refresh
+                currentQuota -= 0.01;
+                if (currentQuota < 0) currentQuota = 0;
+                localStorage.setItem('sf_kuota', currentQuota.toString());
+            }
+            updateDisplay();
+        }
+
+        function processPayment(gbAmount, price) {
+            if (!userAccount) {
+                alert("Silahkan login ke akun DANA dulu!");
+                return;
+            }
+
+            // CEK SALDO DANA
+            if (userAccount.saldo < price) {
+                alert("Saldo DANA tidak cukup! Sisa saldo: Rp " + userAccount.saldo);
+                return;
+            }
+
+            // PROSES PEMBAYARAN (POTONG SALDO)
+            userAccount.saldo -= price;
+            userAccount.history.push({
+                desc: "Beli Paket Smartfren " + gbAmount + "GB",
+                amt: price,
+                date: new Date().toLocaleString()
+            });
+
+            // UPDATE KUOTA SMARTFREN
+            currentQuota += gbAmount;
+            
+            // SIMPAN PERUBAHAN
+            localStorage.setItem(sesiUser, JSON.stringify(userAccount));
+            localStorage.setItem('sf_kuota', currentQuota.toString());
+
+            alert("Pembayaran Berhasil!\nSaldo Terpotong: Rp " + price.toLocaleString() + "\nKuota Bertambah: " + gbAmount + " GB");
+            updateDisplay();
+        }
+
+        // Jalankan pengurangan data saat halaman dimuat
+        window.onload = consumeData;
+    </script>
 </body>
 </html>
